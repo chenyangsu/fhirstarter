@@ -14,12 +14,14 @@ from ..json_patch import JSONPatchOperation, convert_json_patch
 )
 @pytest.mark.parametrize(
     argnames="value",
-    argvalues=[False, 0, "", [], {}],
-    ids=["false", "zero", "empty-string", "empty-list", "empty-dict"],
+    argvalues=[False, 0, "", [], {}, None],
+    ids=["false", "zero", "empty-string", "empty-list", "empty-dict", "null"],
 )
 def test_convert_json_patch_preserves_falsy_values(op: str, value: Any) -> None:
-    """convert_json_patch preserves falsy values rather than dropping the value key."""
-    operation = JSONPatchOperation(op=op, path="/active", value=value)
+    """convert_json_patch preserves falsy and null values rather than dropping the value key."""
+    operation = JSONPatchOperation.model_validate(
+        {"op": op, "path": "/active", "value": value}
+    )
     assert convert_json_patch([operation]) == [
         {"op": op, "path": "/active", "value": value}
     ]
@@ -60,6 +62,7 @@ def test_json_patch_ops_without_value(
         {"op": "remove", "path": "/active", "value": False},
         {"op": "move", "from": "/name/0", "path": "/name/1", "value": False},
         {"op": "copy", "from": "/name/0", "path": "/name/1", "value": False},
+        {"op": "remove", "path": "/active", "value": None},
     ],
     ids=[
         "add-missing-value",
@@ -68,6 +71,7 @@ def test_json_patch_ops_without_value(
         "remove-extra-value",
         "move-extra-value",
         "copy-extra-value",
+        "remove-extra-null-value",
     ],
 )
 def test_json_patch_invalid_value_presence(payload: dict[str, Any]) -> None:
