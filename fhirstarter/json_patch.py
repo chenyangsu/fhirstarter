@@ -53,47 +53,41 @@ class JSONPatchOperation(BaseModel):
         """
         errors: list[InitErrorDetails] = []
 
-        self._check_optional_field(
-            field="from",
-            value=self.from_,
-            present="from_" in self.model_fields_set,
-            ops=("move", "copy"),
-            errors=errors,
-        )
-        self._check_optional_field(
-            field="value",
-            value=self.value,
-            present="value" in self.model_fields_set,
-            ops=("add", "replace", "test"),
-            errors=errors,
-        )
+        for field, alias, required_by in (
+            ("from_", "from", ("move", "copy")),
+            ("value", "value", ("add", "replace", "test")),
+        ):
+            self._check_extra_field(field, alias, required_by, errors)
+            self._check_missing_field(field, alias, required_by, errors)
 
         if errors:
             raise ValidationError.from_exception_data(title="", line_errors=errors)
 
         return self
 
-    def _check_optional_field(
+    def _check_extra_field(
         self,
         field: str,
-        value: Any,
-        present: bool,
-        ops: Iterable[str],
+        alias: str,
+        required_by: Iterable[str],
         errors: MutableSequence[InitErrorDetails],
     ) -> None:
-        """
-        Check optional fields.
-
-        Give a field name, value, whether the field was provided, and list of ops:
-        * If the field was provided (even as null), make sure it's allowed
-        * If the field was not provided, make sure it's not required
-        """
-        if present and self.op not in ops:
+        if field in self.model_fields_set and self.op not in required_by:
             errors.append(
-                InitErrorDetails(type="extra_forbidden", loc=(field,), input=value)
+                InitErrorDetails(
+                    type="extra_forbidden", loc=(alias,), input=getattr(self, field)
+                )
             )
-        if not present and self.op in ops:
-            errors.append(InitErrorDetails(type="missing", loc=(field,), input=value))
+
+    def _check_missing_field(
+        self,
+        field: str,
+        alias: str,
+        required_by: Iterable[str],
+        errors: MutableSequence[InitErrorDetails],
+    ) -> None:
+        if field not in self.model_fields_set and self.op in required_by:
+            errors.append(InitErrorDetails(type="missing", loc=(alias,), input=None))
 
 
 JSONPatch = list[JSONPatchOperation]
